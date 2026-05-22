@@ -6,6 +6,10 @@ The project starts with comment assistance: scan selected subreddits, rate posts
 
 It does not post to Reddit yet. OAuth posting and a post generator are planned next.
 
+## Demo
+
+![Reddit AI Comment Assistant demo](project-demo.gif)
+
 ## What It Does
 
 Reddit AI Comment Assistant helps a single operator build a consistent Reddit presence without giving an AI permission to post automatically.
