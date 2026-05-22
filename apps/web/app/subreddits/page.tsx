@@ -1,10 +1,11 @@
 "use client";
 
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Loader2, Plus, Save, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { DashboardShell } from "../../components/DashboardShell";
 import { Field, buttonClass, dangerButtonClass, inputClass, secondaryButtonClass } from "../../components/Field";
+import { InlineLoader, TableLoader } from "../../components/Loading";
 import { apiFetch } from "../../lib/api";
 import type { Subreddit } from "../../lib/types";
 
@@ -12,9 +13,16 @@ export default function SubredditsPage() {
   const [rows, setRows] = useState<Subreddit[]>([]);
   const [newName, setNewName] = useState("");
   const [newInterval, setNewInterval] = useState(10);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
 
   async function load() {
-    setRows(await apiFetch<Subreddit[]>("/api/subreddits"));
+    setLoading(true);
+    try {
+      setRows(await apiFetch<Subreddit[]>("/api/subreddits"));
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -22,22 +30,37 @@ export default function SubredditsPage() {
   }, []);
 
   async function add() {
-    await apiFetch("/api/subreddits", {
-      method: "POST",
-      body: JSON.stringify({ name: newName, pollIntervalMin: newInterval, enabled: true })
-    });
-    setNewName("");
-    await load();
+    setBusy(true);
+    try {
+      await apiFetch("/api/subreddits", {
+        method: "POST",
+        body: JSON.stringify({ name: newName, pollIntervalMin: newInterval, enabled: true })
+      });
+      setNewName("");
+      await load();
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function patch(id: number, body: Partial<Subreddit>) {
-    await apiFetch(`/api/subreddits/${id}`, { method: "PATCH", body: JSON.stringify(body) });
-    await load();
+    setBusy(true);
+    try {
+      await apiFetch(`/api/subreddits/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+      await load();
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function remove(id: number) {
-    await apiFetch(`/api/subreddits/${id}`, { method: "DELETE" });
-    await load();
+    setBusy(true);
+    try {
+      await apiFetch(`/api/subreddits/${id}`, { method: "DELETE" });
+      await load();
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -46,6 +69,11 @@ export default function SubredditsPage() {
         <h1 className="text-2xl font-semibold text-ink">Subreddits</h1>
         <p className="text-sm text-neutral-600">r/n8n is seeded for testing. Add more here when ready.</p>
       </div>
+      {loading && rows.length > 0 ? (
+        <div className="mb-4">
+          <InlineLoader label="Refreshing subreddits" />
+        </div>
+      ) : null}
 
       <section className="mb-5 rounded-lg border border-line bg-white p-4 shadow-sm">
         <div className="grid gap-3 md:grid-cols-[1fr_160px_auto] md:items-end">
@@ -61,14 +89,14 @@ export default function SubredditsPage() {
               onChange={(event) => setNewInterval(Number(event.target.value))}
             />
           </Field>
-          <button className={buttonClass} onClick={add} disabled={!newName.trim()}>
-            <Plus className="h-4 w-4" />
-            Add
+          <button className={buttonClass} onClick={add} disabled={!newName.trim() || busy}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+            {busy ? "Saving" : "Add"}
           </button>
         </div>
       </section>
 
-      <section className="overflow-hidden rounded-lg border border-line bg-white shadow-sm">
+      {loading && rows.length === 0 ? <TableLoader columns={5} label="Loading subreddits" /> : <section className="overflow-hidden rounded-lg border border-line bg-white shadow-sm">
         <table className="w-full border-collapse text-sm">
           <thead className="bg-neutral-50 text-left">
             <tr>
@@ -87,6 +115,7 @@ export default function SubredditsPage() {
                   <input
                     type="checkbox"
                     checked={row.enabled}
+                    disabled={busy}
                     onChange={(event) => patch(row.id, { enabled: event.target.checked })}
                   />
                 </td>
@@ -96,6 +125,7 @@ export default function SubredditsPage() {
                     type="number"
                     min={1}
                     defaultValue={row.pollIntervalMin}
+                    disabled={busy}
                     onBlur={(event) => patch(row.id, { pollIntervalMin: Number(event.target.value) })}
                   />
                 </td>
@@ -104,11 +134,11 @@ export default function SubredditsPage() {
                 </td>
                 <td className="border-b border-line px-3 py-2">
                   <div className="flex gap-2">
-                    <button className={secondaryButtonClass} onClick={() => patch(row.id, { enabled: !row.enabled })}>
+                    <button className={secondaryButtonClass} onClick={() => patch(row.id, { enabled: !row.enabled })} disabled={busy}>
                       <Save className="h-4 w-4" />
                       Toggle
                     </button>
-                    <button className={dangerButtonClass} onClick={() => remove(row.id)}>
+                    <button className={dangerButtonClass} onClick={() => remove(row.id)} disabled={busy}>
                       <Trash2 className="h-4 w-4" />
                       Delete
                     </button>
@@ -118,7 +148,7 @@ export default function SubredditsPage() {
             ))}
           </tbody>
         </table>
-      </section>
+      </section>}
     </DashboardShell>
   );
 }

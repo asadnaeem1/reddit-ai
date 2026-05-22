@@ -1,10 +1,11 @@
 "use client";
 
-import { CheckCircle2, Plus, Save, Trash2 } from "lucide-react";
+import { CheckCircle2, Loader2, Plus, Save, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { DashboardShell } from "../../components/DashboardShell";
 import { Field, buttonClass, dangerButtonClass, inputClass, secondaryButtonClass, textareaClass } from "../../components/Field";
+import { CardListLoader, InlineLoader, PanelLoader } from "../../components/Loading";
 import { apiFetch } from "../../lib/api";
 import type { Personality } from "../../lib/types";
 
@@ -25,12 +26,18 @@ const emptyPersonality: Partial<Personality> = {
 export default function PersonalitiesPage() {
   const [rows, setRows] = useState<Personality[]>([]);
   const [selected, setSelected] = useState<Partial<Personality>>(emptyPersonality);
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
   async function load() {
-    const data = await apiFetch<Personality[]>("/api/personalities");
-    setRows(data);
-    setSelected((current) => (current.id ? data.find((row) => row.id === current.id) ?? data[0] ?? emptyPersonality : data[0] ?? emptyPersonality));
+    setLoading(true);
+    try {
+      const data = await apiFetch<Personality[]>("/api/personalities");
+      setRows(data);
+      setSelected((current) => (current.id ? data.find((row) => row.id === current.id) ?? data[0] ?? emptyPersonality : data[0] ?? emptyPersonality));
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -53,14 +60,24 @@ export default function PersonalitiesPage() {
   }
 
   async function activate(id: number) {
-    await apiFetch(`/api/personalities/${id}/activate`, { method: "POST" });
-    await load();
+    setBusy(true);
+    try {
+      await apiFetch(`/api/personalities/${id}/activate`, { method: "POST" });
+      await load();
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function remove(id: number) {
-    await apiFetch(`/api/personalities/${id}`, { method: "DELETE" });
-    setSelected(emptyPersonality);
-    await load();
+    setBusy(true);
+    try {
+      await apiFetch(`/api/personalities/${id}`, { method: "DELETE" });
+      setSelected(emptyPersonality);
+      await load();
+    } finally {
+      setBusy(false);
+    }
   }
 
   function update<K extends keyof Personality>(key: K, value: Personality[K]) {
@@ -79,27 +96,37 @@ export default function PersonalitiesPage() {
           New
         </button>
       </div>
+      {loading && rows.length > 0 ? (
+        <div className="mb-4">
+          <InlineLoader label="Refreshing personalities" />
+        </div>
+      ) : null}
 
       <div className="grid gap-5 xl:grid-cols-[300px_1fr]">
         <section className="space-y-2">
-          {rows.map((row) => (
-            <button
-              key={row.id}
-              className={`focus-ring w-full rounded-md border px-3 py-3 text-left ${
-                selected.id === row.id ? "border-ink bg-white" : "border-line bg-white"
-              }`}
-              onClick={() => setSelected(row)}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium">{row.name}</span>
-                {row.isActive ? <CheckCircle2 className="h-4 w-4 text-moss" /> : null}
-              </div>
-              <div className="mt-1 text-sm text-neutral-600">{row.defaultSubs.map((sub) => `r/${sub}`).join(", ")}</div>
-            </button>
-          ))}
+          {loading && rows.length === 0 ? (
+            <CardListLoader label="Loading personalities" />
+          ) : (
+            rows.map((row) => (
+              <button
+                key={row.id}
+                className={`focus-ring w-full rounded-md border px-3 py-3 text-left ${
+                  selected.id === row.id ? "border-ink bg-white" : "border-line bg-white"
+                }`}
+                onClick={() => setSelected(row)}
+                disabled={busy}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium">{row.name}</span>
+                  {row.isActive ? <CheckCircle2 className="h-4 w-4 text-moss" /> : null}
+                </div>
+                <div className="mt-1 text-sm text-neutral-600">{row.defaultSubs.map((sub) => `r/${sub}`).join(", ")}</div>
+              </button>
+            ))
+          )}
         </section>
 
-        <section className="rounded-lg border border-line bg-white p-4 shadow-sm">
+        {loading && rows.length === 0 ? <PanelLoader label="Loading personality editor" /> : <section className="rounded-lg border border-line bg-white p-4 shadow-sm">
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Name">
               <input className={inputClass} value={selected.name ?? ""} onChange={(event) => update("name", event.target.value)} />
@@ -160,23 +187,23 @@ export default function PersonalitiesPage() {
 
           <div className="mt-4 flex flex-wrap gap-2">
             <button className={buttonClass} onClick={save} disabled={busy}>
-              <Save className="h-4 w-4" />
-              Save
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              {busy ? "Saving" : "Save"}
             </button>
             {selected.id ? (
               <>
-                <button className={secondaryButtonClass} onClick={() => activate(selected.id as number)}>
+                <button className={secondaryButtonClass} onClick={() => activate(selected.id as number)} disabled={busy}>
                   <CheckCircle2 className="h-4 w-4" />
                   Set active
                 </button>
-                <button className={dangerButtonClass} onClick={() => remove(selected.id as number)}>
+                <button className={dangerButtonClass} onClick={() => remove(selected.id as number)} disabled={busy}>
                   <Trash2 className="h-4 w-4" />
                   Delete
                 </button>
               </>
             ) : null}
           </div>
-        </section>
+        </section>}
       </div>
     </DashboardShell>
   );

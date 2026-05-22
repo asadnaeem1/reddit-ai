@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { DashboardShell } from "../../components/DashboardShell";
 import { DraftCard } from "../../components/DraftCard";
 import { buttonClass, secondaryButtonClass } from "../../components/Field";
+import { InlineLoader, PanelLoader } from "../../components/Loading";
 import { PaginationControls } from "../../components/PaginationControls";
 import { apiFetch, redditUrl } from "../../lib/api";
 import type { Candidate, Draft, DraftRow, PaginatedDraftRows } from "../../lib/types";
@@ -30,6 +31,7 @@ export default function InboxPage() {
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [recentLoading, setRecentLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [pagination, setPagination] = useState<PaginatedDraftRows | null>(null);
   const [scannerResult, setScannerResult] = useState<ScannerResult | null>(null);
@@ -50,8 +52,13 @@ export default function InboxPage() {
   }
 
   async function loadRecentCandidates() {
-    const response = await apiFetch<Candidate[]>("/api/candidates");
-    setRecentCandidates(response.slice(0, 10));
+    setRecentLoading(true);
+    try {
+      const response = await apiFetch<Candidate[]>("/api/candidates");
+      setRecentCandidates(response.slice(0, 10));
+    } finally {
+      setRecentLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -130,9 +137,9 @@ export default function InboxPage() {
         </div>
       ) : null}
 
-      <RecentCandidatesPanel candidates={recentCandidates} />
+      <RecentCandidatesPanel candidates={recentCandidates} loading={recentLoading} />
 
-      {loading ? <div className="rounded-md border border-line bg-white p-5">Loading drafts...</div> : null}
+      {loading ? <PanelLoader label="Loading pending drafts" /> : null}
       {!loading && rows.length === 0 ? (
         <div className="rounded-md border border-line bg-white p-8 text-center text-neutral-600">
           No pending drafts yet. Recent scanned posts show what loaded and whether they are waiting on rating or drafting.
@@ -199,10 +206,10 @@ function ScannerErrors({
   );
 }
 
-function RecentCandidatesPanel({ candidates }: { candidates: Candidate[] }) {
+function RecentCandidatesPanel({ candidates, loading }: { candidates: Candidate[]; loading: boolean }) {
   const [collapsed, setCollapsed] = useState(true);
 
-  if (candidates.length === 0) return null;
+  if (!loading && candidates.length === 0) return null;
 
   return (
     <section className="mb-5 rounded-md border border-line bg-white">
@@ -216,11 +223,17 @@ function RecentCandidatesPanel({ candidates }: { candidates: Candidate[] }) {
           {collapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
           Recent scanned posts
         </span>
-        <span className="text-xs text-neutral-500">Latest {candidates.length}</span>
+        <span className="text-xs text-neutral-500">
+          {loading ? <InlineLoader label="Loading recent posts" /> : `Latest ${candidates.length}`}
+        </span>
       </button>
       {!collapsed ? (
         <div className="divide-y divide-line border-t border-line">
-          {candidates.map((candidate) => (
+          {loading ? (
+            <div className="px-3 py-3">
+              <InlineLoader label="Loading recent scanned posts" />
+            </div>
+          ) : candidates.map((candidate) => (
             <div key={candidate.id} className="grid gap-2 px-3 py-3 text-sm md:grid-cols-[1fr_auto]">
               <div className="min-w-0">
                 <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-neutral-600">

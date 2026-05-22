@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { DashboardShell } from "../../components/DashboardShell";
 import { DraftCard } from "../../components/DraftCard";
 import { secondaryButtonClass } from "../../components/Field";
+import { PanelLoader } from "../../components/Loading";
 import { PaginationControls } from "../../components/PaginationControls";
 import { apiFetch } from "../../lib/api";
 import type { DraftRow, PaginatedDraftRows } from "../../lib/types";
@@ -59,7 +60,7 @@ export default function ApprovedPage() {
         </button>
       </div>
 
-      {loading ? <div className="rounded-md border border-line bg-white p-5">Loading approved posts...</div> : null}
+      {loading ? <PanelLoader label="Loading approved posts" /> : null}
       {!loading && rows.length === 0 ? (
         <div className="rounded-md border border-line bg-white p-8 text-center text-neutral-600">
           No approved posts yet.

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, CheckCircle, FileText, Inbox, LogOut, Power, ScrollText, Settings2, Users } from "lucide-react";
+import { Activity, CheckCircle, FileText, Inbox, Loader2, LogOut, Power, ScrollText, Settings2, Users } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { apiFetch } from "../lib/api";
 import type { AppState, Personality, Subreddit } from "../lib/types";
+import { InlineLoader } from "./Loading";
 
 const navItems = [
   { href: "/inbox", label: "Inbox", icon: Inbox },
@@ -23,16 +24,24 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState | null>(null);
   const [activeSubs, setActiveSubs] = useState<Subreddit[]>([]);
   const [activePersonality, setActivePersonality] = useState<Personality | null>(null);
+  const [stateLoading, setStateLoading] = useState(true);
+  const [subsLoading, setSubsLoading] = useState(true);
+  const [personalityLoading, setPersonalityLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    apiFetch<AppState>("/api/state").then(setState).catch(() => undefined);
+    apiFetch<AppState>("/api/state")
+      .then(setState)
+      .catch(() => undefined)
+      .finally(() => setStateLoading(false));
     apiFetch<Subreddit[]>("/api/subreddits")
       .then((rows) => setActiveSubs(rows.filter((row) => row.enabled)))
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => setSubsLoading(false));
     apiFetch<Personality[]>("/api/personalities")
       .then((rows) => setActivePersonality(rows.find((row) => row.isActive) ?? null))
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => setPersonalityLoading(false));
   }, []);
 
   async function togglePause() {
@@ -71,8 +80,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               disabled={busy || !state}
               title={state?.scannerPaused ? "Resume scanner" : "Pause scanner"}
             >
-              <Power className="h-4 w-4" />
-              {state?.scannerPaused ? "Paused" : "Live"}
+              {busy || stateLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Power className="h-4 w-4" />}
+              {stateLoading ? "Loading" : state?.scannerPaused ? "Paused" : "Live"}
             </button>
             <button
               className="focus-ring inline-flex items-center gap-2 rounded-md border border-line bg-white px-3 py-2 text-sm font-medium text-ink"
@@ -110,7 +119,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               Target
             </div>
             <div className="space-y-1">
-              {activeSubs.length > 0 ? (
+              {subsLoading ? (
+                <InlineLoader label="Loading targets" />
+              ) : activeSubs.length > 0 ? (
                 activeSubs.map((sub) => <div key={sub.id}>r/{sub.name}</div>)
               ) : (
                 <div>No active subreddits</div>
@@ -122,7 +133,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               <Users className="h-4 w-4" />
               Active persona
             </div>
-            {activePersonality ? (
+            {personalityLoading ? (
+              <InlineLoader label="Loading persona" />
+            ) : activePersonality ? (
               <div>
                 <div className="font-medium text-ink">{activePersonality.name}</div>
                 <div className="mt-1 line-clamp-3">{activePersonality.voice}</div>

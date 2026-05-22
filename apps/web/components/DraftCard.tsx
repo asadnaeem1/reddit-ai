@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronDown, ChevronUp, ExternalLink, RotateCcw, Trash2 } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, ExternalLink, Loader2, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { redditUrl } from "../lib/api";
@@ -26,20 +26,21 @@ export function DraftCard({
   const [showRaw, setShowRaw] = useState(false);
   const [showPost, setShowPost] = useState(false);
   const [text, setText] = useState(initialText);
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<"save" | "approve" | "regenerate" | "discard" | null>(null);
   const postText = row.candidate.body.trim() || "Link or title-only post.";
   const finalText = row.draft.editedDraft ?? row.draft.humanizedDraft;
+  const busy = busyAction !== null;
 
   useEffect(() => {
     setText(initialText);
   }, [initialText]);
 
-  async function withBusy(fn: () => Promise<void>) {
-    setBusy(true);
+  async function withBusy(action: NonNullable<typeof busyAction>, fn: () => Promise<void>) {
+    setBusyAction(action);
     try {
       await fn();
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
@@ -141,27 +142,27 @@ export function DraftCard({
       {!readOnly ? (
         <div className="flex flex-wrap gap-2">
           {onSave ? (
-            <button className={secondaryButtonClass} disabled={busy || showRaw} onClick={() => withBusy(() => onSave(text))}>
-              <Check className="h-4 w-4" />
-              Save edit
+            <button className={secondaryButtonClass} disabled={busy || showRaw} onClick={() => withBusy("save", () => onSave(text))}>
+              {busyAction === "save" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              {busyAction === "save" ? "Saving" : "Save edit"}
             </button>
           ) : null}
           {onApprove ? (
-            <button className={buttonClass} disabled={busy || showRaw} onClick={() => withBusy(() => onApprove(text))}>
-              <Check className="h-4 w-4" />
-              Mark approved
+            <button className={buttonClass} disabled={busy || showRaw} onClick={() => withBusy("approve", () => onApprove(text))}>
+              {busyAction === "approve" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+              {busyAction === "approve" ? "Approving" : "Mark approved"}
             </button>
           ) : null}
           {onRegenerate ? (
-            <button className={secondaryButtonClass} disabled={busy} onClick={() => withBusy(onRegenerate)}>
-              <RotateCcw className="h-4 w-4" />
-              Regenerate
+            <button className={secondaryButtonClass} disabled={busy} onClick={() => withBusy("regenerate", onRegenerate)}>
+              {busyAction === "regenerate" ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}
+              {busyAction === "regenerate" ? "Regenerating" : "Regenerate"}
             </button>
           ) : null}
           {onDiscard ? (
-            <button className={dangerButtonClass} disabled={busy} onClick={() => withBusy(onDiscard)}>
-              <Trash2 className="h-4 w-4" />
-              Discard
+            <button className={dangerButtonClass} disabled={busy} onClick={() => withBusy("discard", onDiscard)}>
+              {busyAction === "discard" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
+              {busyAction === "discard" ? "Discarding" : "Discard"}
             </button>
           ) : null}
         </div>

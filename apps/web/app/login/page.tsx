@@ -1,6 +1,6 @@
 "use client";
 
-import { LogIn } from "lucide-react";
+import { Loader2, LogIn } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 
@@ -53,8 +53,8 @@ export default function LoginPage() {
         </label>
         {error ? <div className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div> : null}
         <button className={`${buttonClass} w-full`} disabled={busy}>
-          <LogIn className="h-4 w-4" />
-          Login
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
+          {busy ? "Logging in" : "Login"}
         </button>
       </form>
     </main>

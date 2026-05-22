@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { DashboardShell } from "../../components/DashboardShell";
 import { secondaryButtonClass } from "../../components/Field";
+import { TableLoader } from "../../components/Loading";
 import { apiFetch } from "../../lib/api";
 import type { ActionLog, LlmCall } from "../../lib/types";
 
@@ -12,14 +13,20 @@ export default function AuditPage() {
   const [actions, setActions] = useState<ActionLog[]>([]);
   const [llmCalls, setLlmCalls] = useState<LlmCall[]>([]);
   const [tab, setTab] = useState<"actions" | "llm">("actions");
+  const [loading, setLoading] = useState(true);
 
   async function load() {
-    const [nextActions, nextLlmCalls] = await Promise.all([
-      apiFetch<ActionLog[]>("/api/audit/actions"),
-      apiFetch<LlmCall[]>("/api/audit/llm-calls")
-    ]);
-    setActions(nextActions);
-    setLlmCalls(nextLlmCalls);
+    setLoading(true);
+    try {
+      const [nextActions, nextLlmCalls] = await Promise.all([
+        apiFetch<ActionLog[]>("/api/audit/actions"),
+        apiFetch<LlmCall[]>("/api/audit/llm-calls")
+      ]);
+      setActions(nextActions);
+      setLlmCalls(nextLlmCalls);
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -33,9 +40,9 @@ export default function AuditPage() {
           <h1 className="text-2xl font-semibold text-ink">Audit Log</h1>
           <p className="text-sm text-neutral-600">Dashboard actions and LLM calls are retained for review.</p>
         </div>
-        <button className={secondaryButtonClass} onClick={load}>
-          <RefreshCw className="h-4 w-4" />
-          Refresh
+        <button className={secondaryButtonClass} onClick={load} disabled={loading}>
+          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+          {loading ? "Refreshing" : "Refresh"}
         </button>
       </div>
 
@@ -48,7 +55,13 @@ export default function AuditPage() {
         </button>
       </div>
 
-      {tab === "actions" ? <ActionTable rows={actions} /> : <LlmTable rows={llmCalls} />}
+      {loading ? (
+        <TableLoader columns={tab === "actions" ? 4 : 5} label={tab === "actions" ? "Loading actions" : "Loading LLM calls"} />
+      ) : tab === "actions" ? (
+        <ActionTable rows={actions} />
+      ) : (
+        <LlmTable rows={llmCalls} />
+      )}
     </DashboardShell>
   );
 }
